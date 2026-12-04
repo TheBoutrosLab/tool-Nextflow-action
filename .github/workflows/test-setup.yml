@@ -159,6 +159,31 @@ jobs:
               const is_fork = pr.head.repo == null ||
                 pr.head.repo.full_name != `${context.repo.owner}/${context.repo.repo}`;
 
+              /*
+              Pull request events never test a fork, even when a collaborator
+              triggered the event (by reopening the pull request, for example).
+              Triggering an event is not a review of a specific commit.
+              */
+              if (is_fork && pr_events.includes(context.eventName)) {
+                try {
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `*Bleep bloop, I am a robot.*
+
+            This pull request comes from a fork, so I only test a commit that a collaborator has explicitly reviewed. Collaborators, the branch is currently at ${pr.head.sha}. After reviewing that commit, comment "/run-tests ${pr.head.sha}" (without the quotes).
+            `
+                  });
+                } catch (error) {
+                  // `pull_request` runs for forks have a read-only token
+                  core.warning(`Unable to post a comment: ${error.message}`);
+                }
+
+                core.setFailed("Fork pull requests are only tested in response to /run-tests <sha>");
+                process.exit();
+              }
+
               if (context.eventName == "issue_comment" && is_fork) {
                 /*
                 Fixes are pushed to a branch of this repository, so they can
