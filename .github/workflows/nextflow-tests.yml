@@ -9,13 +9,20 @@ jobs:
   discover:
     runs-on: ubuntu-latest
 
-    # For `pull_request` events the triggering workflow is read from the pull
-    # request itself, so a fork could bypass the permission check and supply
-    # its own test configuration. Never run those with this workflow's token
-    # and secrets; a collaborator can comment "/run-tests" instead.
+    # Only trust a test configuration from a triggering workflow whose
+    # definition a fork cannot control. `push`, `issue_comment`, and
+    # `pull_request_target` always read the workflow from this repository.
+    # `pull_request` reads it from the pull request itself, so it is only
+    # trusted for branches within this repository. Every other event is
+    # rejected, including the other pull request events (such as
+    # `pull_request_review`) that also read the workflow from the pull request.
+    # A collaborator can test a fork by commenting "/run-tests <sha>" instead.
     if: >
-      github.event.workflow_run.event != 'pull_request' ||
-      github.event.workflow_run.head_repository.full_name == github.repository
+      contains(fromJSON('["push", "issue_comment", "pull_request_target"]'), github.event.workflow_run.event) ||
+      (
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      )
 
     steps:
       - name: 'Download artifact'

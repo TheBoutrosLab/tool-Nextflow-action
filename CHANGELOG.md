@@ -11,7 +11,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 
 - Support the `pull_request` trigger for Nextflow config tests
-- Skip Nextflow config tests for `pull_request` runs from forks
+- Only run Nextflow config tests for trusted trigger events, never for fork-controlled pull request events
 - Require the reviewed commit SHA in `/run-tests` and `/fix-tests` comments on fork pull requests
 
 ## [1.3.1] - 2026-10-27
