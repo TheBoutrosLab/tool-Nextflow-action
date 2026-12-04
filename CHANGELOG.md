@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- Support the `pull_request` trigger for Nextflow config tests
+- Skip Nextflow config tests for `pull_request` runs from forks
+
 ## [1.3.1] - 2026-10-27
 
 ### Fixed
