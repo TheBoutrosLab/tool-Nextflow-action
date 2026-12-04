@@ -280,14 +280,28 @@ jobs:
             await fsPromises.writeFile(filename, JSON.stringify(config));
 
             // Post a pending status on the commit
-            await github.rest.repos.createCommitStatus({
-               owner: context.repo.owner,
-               repo: context.repo.repo,
-               sha: config.review_sha,
-               state: "pending",
-               description: "Tests requested...",
-               context: "Nextflow config tests",
-            });
+            try {
+              await github.rest.repos.createCommitStatus({
+                 owner: context.repo.owner,
+                 repo: context.repo.repo,
+                 sha: config.review_sha,
+                 state: "pending",
+                 description: "Tests requested...",
+                 context: "Nextflow config tests",
+              });
+            } catch (error) {
+              /*
+              Some `pull_request` runs (such as those triggered by Dependabot)
+              get a read-only token regardless of the requested permissions.
+              That's fine - the test workflow has its own token and posts a
+              pending status as soon as it starts.
+              */
+              if (context.eventName == "pull_request" && error.status == 403) {
+                core.warning("Read-only token, leaving the pending status to the test workflow");
+              } else {
+                throw error;
+              }
+            }
 
       - uses: actions/upload-artifact@v4
         with:
