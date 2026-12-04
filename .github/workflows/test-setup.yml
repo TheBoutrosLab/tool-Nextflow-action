@@ -82,7 +82,7 @@ jobs:
                   issue_number: context.payload.issue.number,
                   body: `*Bleep bloop, I am a robot.*
 
-            Only repository collaborators are allowed to trigger the tests. Collaborators, please review the changes in this pull request and, if they are safe, ${verb} the tests on behalf of @${triggering_actor} by commenting "/${verb}-tests" (without the quotes).
+            Only repository collaborators are allowed to trigger the tests. Collaborators, please review the changes in this pull request and, if they are safe, ${verb} the tests on behalf of @${triggering_actor} by commenting "/${verb}-tests" (without the quotes). If this pull request comes from a fork, follow the command with the full SHA of the commit you reviewed.
             `
                 });
 
@@ -146,6 +146,52 @@ jobs:
               // Make sure the PR is in a mergeable state
               if (!pr.mergeable) {
                 core.setFailed("Pull request is not mergeable!");
+              }
+
+              /*
+              A fork's author can push at any time and controls whether those
+              pushes trigger this workflow, so the concurrency group cannot be
+              relied on to cancel a run after the branch changes. Instead, a
+              collaborator's comment must name the exact commit they reviewed,
+              and only that commit is tested.
+              */
+              const is_fork = pr.head.repo == null ||
+                pr.head.repo.full_name != `${context.repo.owner}/${context.repo.repo}`;
+
+              if (context.eventName == "issue_comment" && is_fork) {
+                const sha_match = context.payload.comment.body.match(
+                  /^\/(?:run|fix)-tests[ \t]+([0-9a-fA-F]{40})(?![0-9a-zA-Z])/
+                );
+                const approved_sha = sha_match ? sha_match[1].toLowerCase() : null;
+
+                if (approved_sha != pr.head.sha) {
+                  let verb = context.payload.comment.body.startsWith("/fix-tests") ? "fix" : "run";
+                  let problem = approved_sha == null ?
+                    "did not include the full 40-character SHA of the commit you reviewed" :
+                    `named ${approved_sha}, which is not the current tip of the branch`;
+
+                  await github.rest.reactions.createForIssueComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: context.payload.comment.id,
+                    content: "confused"
+                  });
+
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `*Bleep bloop, I am a robot.*
+
+            This pull request comes from a fork, so I only test a commit that a collaborator has explicitly reviewed. Your [request](${ context.payload.comment.html_url }) ${problem}.
+
+            The branch is currently at ${pr.head.sha}. After reviewing that commit, comment "/${verb}-tests ${pr.head.sha}" (without the quotes).
+            `
+                  });
+
+                  core.setFailed("Fork pull request without a matching reviewed SHA");
+                  process.exit();
+                }
               }
 
               /*

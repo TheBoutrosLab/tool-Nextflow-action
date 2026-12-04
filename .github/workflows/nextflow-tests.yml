@@ -57,6 +57,35 @@ jobs:
               core.setOutput(key, value);
             }
 
+            /*
+            For pull requests the tests run on GitHub's test merge commit.
+            Confirm it was built from the branch tip recorded by the setup
+            workflow, so the code tested is the code that was reviewed.
+            */
+            if (config.pr_number != null) {
+              let merge_commit = (await github.rest.git.getCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                commit_sha: config.checkout_sha
+              })).data;
+
+              if (!merge_commit.parents.some((parent) => parent.sha == config.review_sha)) {
+                // Don't leave the status from the setup workflow pending
+                await github.rest.repos.createCommitStatus({
+                   owner: context.repo.owner,
+                   repo: context.repo.repo,
+                   sha: config.review_sha,
+                   state: "error",
+                   target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                   description: "Branch changed before testing",
+                   context: "Nextflow config tests",
+                });
+
+                core.setFailed(`Merge commit ${config.checkout_sha} was not built from ${config.review_sha}`);
+                process.exit();
+              }
+            }
+
             // Post a pending status on the commit
             await github.rest.repos.createCommitStatus({
                owner: context.repo.owner,
