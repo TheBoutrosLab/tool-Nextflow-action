@@ -87,7 +87,7 @@ name: Trigger tests
 on:
   issue_comment:
     types: [created]
-  pull_request_target:
+  pull_request:
     branches:
       - main
   push:
@@ -126,6 +126,10 @@ jobs:
     uses: theboutroslab/tool-Nextflow-action/.github/workflows/nextflow-tests.yml@main
     secrets: inherit
 ```
+
+Tests run automatically for pull requests from branches within the repository. Pull requests from forks are never tested automatically; a collaborator can review the changes and comment `/run-tests` to test them.
+
+`pull_request_target` is also supported in place of `pull_request`, but GitHub blocks that trigger on public repositories unless an Actions policy explicitly allows it.
 
 ### Example Test
 ```json
