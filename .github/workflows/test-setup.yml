@@ -104,7 +104,8 @@ jobs:
               review_sha: context.sha,
               do_summary: false,
 
-              // These are used for issue_comment and pull_request_target
+              // These are used for issue_comment, pull_request, and
+              // pull_request_target
               apply_fixes: null,
               base_ref: null,
               branch_ref: null,
@@ -112,7 +113,9 @@ jobs:
               last_comment: null,
             };
 
-            if (["issue_comment", "pull_request_target"].includes(context.eventName)) {
+            const pr_events = ["pull_request", "pull_request_target"];
+
+            if (context.eventName == "issue_comment" || pr_events.includes(context.eventName)) {
               // The calling event is either a pull request or a comment
               config.do_summary = true;
 
@@ -158,7 +161,7 @@ jobs:
               just in case... make sure that the PR branch hasn't been updated
               since this event fired. This will also cover re-runs of old jobs.
               */
-              if (context.eventName == "pull_request_target") {
+              if (pr_events.includes(context.eventName)) {
                 console.log(`HEAD at workflow start time was ${context.payload.pull_request.head.sha}`);
                 console.log(`HEAD now is ${pr.head.sha}`);
 

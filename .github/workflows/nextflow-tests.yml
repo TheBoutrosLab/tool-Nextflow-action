@@ -8,6 +8,15 @@ on:
 jobs:
   discover:
     runs-on: ubuntu-latest
+
+    # For `pull_request` events the triggering workflow is read from the pull
+    # request itself, so a fork could bypass the permission check and supply
+    # its own test configuration. Never run those with this workflow's token
+    # and secrets; a collaborator can comment "/run-tests" instead.
+    if: >
+      github.event.workflow_run.event != 'pull_request' ||
+      github.event.workflow_run.head_repository.full_name == github.repository
+
     steps:
       - name: 'Download artifact'
         uses: actions/github-script@v7
