@@ -82,7 +82,7 @@ jobs:
                   issue_number: context.payload.issue.number,
                   body: `*Bleep bloop, I am a robot.*
 
-            Only repository collaborators are allowed to trigger the tests. Collaborators, please review the changes in this pull request and, if they are safe, ${verb} the tests on behalf of @${triggering_actor} by commenting "/${verb}-tests" (without the quotes).
+            Only repository collaborators are allowed to trigger the tests. Collaborators, please review the changes in this pull request and, if they are safe, ${verb} the tests on behalf of @${triggering_actor} by commenting "/${verb}-tests" (without the quotes). If this pull request comes from a fork, only "/run-tests" is available and it must be followed by the full SHA of the commit you reviewed.
             `
                 });
 
@@ -104,15 +104,19 @@ jobs:
               review_sha: context.sha,
               do_summary: false,
 
-              // These are used for issue_comment and pull_request_target
+              // These are used for issue_comment, pull_request, and
+              // pull_request_target
               apply_fixes: null,
               base_ref: null,
               branch_ref: null,
               pr_number: null,
+              is_fork: null,
               last_comment: null,
             };
 
-            if (["issue_comment", "pull_request_target"].includes(context.eventName)) {
+            const pr_events = ["pull_request", "pull_request_target"];
+
+            if (context.eventName == "issue_comment" || pr_events.includes(context.eventName)) {
               // The calling event is either a pull request or a comment
               config.do_summary = true;
 
@@ -146,6 +150,102 @@ jobs:
               }
 
               /*
+              A fork's author can push at any time and controls whether those
+              pushes trigger this workflow, so the concurrency group cannot be
+              relied on to cancel a run after the branch changes. Instead, a
+              collaborator's comment must name the exact commit they reviewed,
+              and only that commit is tested.
+              */
+              const is_fork = pr.head.repo == null ||
+                pr.head.repo.full_name != `${context.repo.owner}/${context.repo.repo}`;
+
+              /*
+              Pull request events never test a fork, even when a collaborator
+              triggered the event (by reopening the pull request, for example).
+              Triggering an event is not a review of a specific commit.
+              */
+              if (is_fork && pr_events.includes(context.eventName)) {
+                try {
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `*Bleep bloop, I am a robot.*
+
+            This pull request comes from a fork, so I only test a commit that a collaborator has explicitly reviewed. Collaborators, the branch is currently at ${pr.head.sha}. After reviewing that commit, comment "/run-tests ${pr.head.sha}" (without the quotes).
+            `
+                  });
+                } catch (error) {
+                  // `pull_request` runs for forks have a read-only token
+                  core.warning(`Unable to post a comment: ${error.message}`);
+                }
+
+                core.setFailed("Fork pull requests are only tested in response to /run-tests <sha>");
+                process.exit();
+              }
+
+              if (context.eventName == "issue_comment" && is_fork) {
+                /*
+                Fixes are pushed to a branch of this repository, so they can
+                never reach a fork's branch.
+                */
+                if (config.apply_fixes) {
+                  await github.rest.reactions.createForIssueComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: context.payload.comment.id,
+                    content: "confused"
+                  });
+
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `*Bleep bloop, I am a robot.*
+
+            You [requested](${ context.payload.comment.html_url }) that I fix the tests, but this pull request comes from a fork and I can't push to its branch. Please update the tests manually.
+            `
+                  });
+
+                  core.setFailed("Can't fix tests for a fork pull request");
+                  process.exit();
+                }
+
+                const sha_match = context.payload.comment.body.match(
+                  /^\/run-tests[ \t]+([0-9a-fA-F]{40})(?![0-9a-zA-Z])/
+                );
+                const approved_sha = sha_match ? sha_match[1].toLowerCase() : null;
+
+                if (approved_sha != pr.head.sha) {
+                  let problem = approved_sha == null ?
+                    "did not include the full 40-character SHA of the commit you reviewed" :
+                    `named ${approved_sha}, which is not the current tip of the branch`;
+
+                  await github.rest.reactions.createForIssueComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: context.payload.comment.id,
+                    content: "confused"
+                  });
+
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `*Bleep bloop, I am a robot.*
+
+            This pull request comes from a fork, so I only test a commit that a collaborator has explicitly reviewed. Your [request](${ context.payload.comment.html_url }) ${problem}.
+
+            The branch is currently at ${pr.head.sha}. After reviewing that commit, comment "/run-tests ${pr.head.sha}" (without the quotes).
+            `
+                  });
+
+                  core.setFailed("Fork pull request without a matching reviewed SHA");
+                  process.exit();
+                }
+              }
+
+              /*
               For issue_comments, there is a race condition where an authorized
               user triggers a build but an evildoer pushes a new commit to the
               branch between then and now. That is handled by the concurrency
@@ -158,7 +258,7 @@ jobs:
               just in case... make sure that the PR branch hasn't been updated
               since this event fired. This will also cover re-runs of old jobs.
               */
-              if (context.eventName == "pull_request_target") {
+              if (pr_events.includes(context.eventName)) {
                 console.log(`HEAD at workflow start time was ${context.payload.pull_request.head.sha}`);
                 console.log(`HEAD now is ${pr.head.sha}`);
 
@@ -176,6 +276,7 @@ jobs:
               config.base_ref = pr.base.ref;
               config.branch_ref = pr.head.ref;
               config.pr_number = pr.number;
+              config.is_fork = is_fork;
 
               // Actions bot ID - see https://api.github.com/users/github-actions%5Bbot%5D
               let bot_id = 41898282;
@@ -231,14 +332,28 @@ jobs:
             await fsPromises.writeFile(filename, JSON.stringify(config));
 
             // Post a pending status on the commit
-            await github.rest.repos.createCommitStatus({
-               owner: context.repo.owner,
-               repo: context.repo.repo,
-               sha: config.review_sha,
-               state: "pending",
-               description: "Tests requested...",
-               context: "Nextflow config tests",
-            });
+            try {
+              await github.rest.repos.createCommitStatus({
+                 owner: context.repo.owner,
+                 repo: context.repo.repo,
+                 sha: config.review_sha,
+                 state: "pending",
+                 description: "Tests requested...",
+                 context: "Nextflow config tests",
+              });
+            } catch (error) {
+              /*
+              Some `pull_request` runs (such as those triggered by Dependabot)
+              get a read-only token regardless of the requested permissions.
+              That's fine - the test workflow has its own token and posts a
+              pending status as soon as it starts.
+              */
+              if (context.eventName == "pull_request" && error.status == 403) {
+                core.warning("Read-only token, leaving the pending status to the test workflow");
+              } else {
+                throw error;
+              }
+            }
 
       - uses: actions/upload-artifact@v4
         with:

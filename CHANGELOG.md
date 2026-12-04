@@ -8,6 +8,13 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- Support the `pull_request` trigger for Nextflow config tests, including read-only Dependabot runs
+- Only run Nextflow config tests for trusted trigger events, never for fork-controlled pull request events
+- Only test fork pull requests in response to `/run-tests` comments naming the reviewed commit SHA
+- Reject `/fix-tests` on fork pull requests
+
 ## [1.3.1] - 2026-10-27
 
 ### Fixed
