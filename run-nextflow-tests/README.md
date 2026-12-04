@@ -127,7 +127,7 @@ jobs:
     secrets: inherit
 ```
 
-Tests run automatically for pull requests from branches within the repository. Only `push`, `issue_comment`, `pull_request` and `pull_request_target` are supported as triggers; runs started by any other event are skipped. Pull requests from forks are never tested automatically. A collaborator can review the changes and comment `/run-tests <sha>`, where `<sha>` is the full 40-character SHA of the commit they reviewed. The tests only run if that commit is still the tip of the branch.
+Tests run automatically for pull requests from branches within the repository. Only `push`, `issue_comment`, `pull_request` and `pull_request_target` are supported as triggers; runs started by any other event are skipped. Pull requests from forks are never tested automatically. A collaborator can review the changes and comment `/run-tests <sha>`, where `<sha>` is the full 40-character SHA of the commit they reviewed. The tests only run if that commit is still the tip of the branch. `/fix-tests` is not available for forks, because fixes can only be pushed to branches of the repository itself.
 
 `pull_request_target` is also supported in place of `pull_request`, but GitHub blocks that trigger on public repositories unless an Actions policy explicitly allows it.
 

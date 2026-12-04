@@ -134,6 +134,7 @@ jobs:
       base_ref: ${{ steps.parse-event.outputs.base_ref }}
       branch_ref: ${{ steps.parse-event.outputs.branch_ref }}
       pr_number: ${{ steps.parse-event.outputs.pr_number }}
+      is_fork: ${{ steps.parse-event.outputs.is_fork }}
       do_summary: ${{ steps.parse-event.outputs.do_summary }}
       last_comment: ${{ steps.parse-event.outputs.last_comment }}
 
@@ -364,12 +365,25 @@ jobs:
                 fsPromises.readFile(filename, {encoding: 'utf-8'})
               ));
 
+              /*
+              For pull requests from forks the setup workflow only accepts a
+              command that names the reviewed commit.
+              */
+              let manual_steps = "[these steps](https://uclahs-cds.atlassian.net/wiki/spaces/BOUTROSLAB/pages/254115842/Nextflow+Configuration+Regression+Tests#Resolving-Pull-Request-Check-Failures) on Confluence";
+
               let suffix = `If the above changes are surprising, **stop** and determine what happened.
 
             If the above changes are expected, there are two ways to fix this:
 
             1. **Automatically**: Post a comment starting with "/fix-tests" (without the quotes) and I will update the tests for you (you must review my work afterwards).
-            2. **Manually**: Follow [these steps](https://uclahs-cds.atlassian.net/wiki/spaces/BOUTROSLAB/pages/254115842/Nextflow+Configuration+Regression+Tests#Resolving-Pull-Request-Check-Failures) on Confluence.`;
+            2. **Manually**: Follow ${ manual_steps }.`;
+
+              // Fixes can't be pushed to a fork's branch
+              if (${{ toJSON(needs.discover.outputs.is_fork) }} == 'true') {
+                suffix = `If the above changes are surprising, **stop** and determine what happened.
+
+            If the above changes are expected, update the tests manually by following ${ manual_steps }. I can't update them automatically for a pull request from a fork.`;
+              }
 
               await github.rest.issues.createComment({
                 owner: context.repo.owner,

@@ -82,7 +82,7 @@ jobs:
                   issue_number: context.payload.issue.number,
                   body: `*Bleep bloop, I am a robot.*
 
-            Only repository collaborators are allowed to trigger the tests. Collaborators, please review the changes in this pull request and, if they are safe, ${verb} the tests on behalf of @${triggering_actor} by commenting "/${verb}-tests" (without the quotes). If this pull request comes from a fork, follow the command with the full SHA of the commit you reviewed.
+            Only repository collaborators are allowed to trigger the tests. Collaborators, please review the changes in this pull request and, if they are safe, ${verb} the tests on behalf of @${triggering_actor} by commenting "/${verb}-tests" (without the quotes). If this pull request comes from a fork, only "/run-tests" is available and it must be followed by the full SHA of the commit you reviewed.
             `
                 });
 
@@ -110,6 +110,7 @@ jobs:
               base_ref: null,
               branch_ref: null,
               pr_number: null,
+              is_fork: null,
               last_comment: null,
             };
 
@@ -159,13 +160,38 @@ jobs:
                 pr.head.repo.full_name != `${context.repo.owner}/${context.repo.repo}`;
 
               if (context.eventName == "issue_comment" && is_fork) {
+                /*
+                Fixes are pushed to a branch of this repository, so they can
+                never reach a fork's branch.
+                */
+                if (config.apply_fixes) {
+                  await github.rest.reactions.createForIssueComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: context.payload.comment.id,
+                    content: "confused"
+                  });
+
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: pr.number,
+                    body: `*Bleep bloop, I am a robot.*
+
+            You [requested](${ context.payload.comment.html_url }) that I fix the tests, but this pull request comes from a fork and I can't push to its branch. Please update the tests manually.
+            `
+                  });
+
+                  core.setFailed("Can't fix tests for a fork pull request");
+                  process.exit();
+                }
+
                 const sha_match = context.payload.comment.body.match(
-                  /^\/(?:run|fix)-tests[ \t]+([0-9a-fA-F]{40})(?![0-9a-zA-Z])/
+                  /^\/run-tests[ \t]+([0-9a-fA-F]{40})(?![0-9a-zA-Z])/
                 );
                 const approved_sha = sha_match ? sha_match[1].toLowerCase() : null;
 
                 if (approved_sha != pr.head.sha) {
-                  let verb = context.payload.comment.body.startsWith("/fix-tests") ? "fix" : "run";
                   let problem = approved_sha == null ?
                     "did not include the full 40-character SHA of the commit you reviewed" :
                     `named ${approved_sha}, which is not the current tip of the branch`;
@@ -185,7 +211,7 @@ jobs:
 
             This pull request comes from a fork, so I only test a commit that a collaborator has explicitly reviewed. Your [request](${ context.payload.comment.html_url }) ${problem}.
 
-            The branch is currently at ${pr.head.sha}. After reviewing that commit, comment "/${verb}-tests ${pr.head.sha}" (without the quotes).
+            The branch is currently at ${pr.head.sha}. After reviewing that commit, comment "/run-tests ${pr.head.sha}" (without the quotes).
             `
                   });
 
@@ -225,6 +251,7 @@ jobs:
               config.base_ref = pr.base.ref;
               config.branch_ref = pr.head.ref;
               config.pr_number = pr.number;
+              config.is_fork = is_fork;
 
               // Actions bot ID - see https://api.github.com/users/github-actions%5Bbot%5D
               let bot_id = 41898282;
