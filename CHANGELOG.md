@@ -8,6 +8,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-21
+
 ### Added
 
 - Add reusable workflow to attach source with submodules to a release using a GitHub App
@@ -88,4 +90,5 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 [1.3.0]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.2.0...v1.3.0
 [1.3.1]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.3.0...v1.3.1
 [1.4.0]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.3.1...v1.4.0
-[unreleased]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.4.0...HEAD
+[1.5.0]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.4.0...v1.5.0
+[unreleased]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.5.0...HEAD
