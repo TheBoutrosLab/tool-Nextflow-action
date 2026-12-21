@@ -8,6 +8,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- Add reusable workflow to attach source with submodules to a release using a GitHub App
+
 ## [1.4.0] - 2026-12-04
 
 ### Changed
