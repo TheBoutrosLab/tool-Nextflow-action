@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- Allow Nextflow config tests triggered by the release GitHub App
+- Fix crash in permission check for runs not triggered by a comment
+
 ## [1.5.0] - 2026-12-21
 
 ### Added
