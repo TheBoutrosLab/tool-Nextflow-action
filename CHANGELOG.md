@@ -8,6 +8,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-22
+
 ### Fixed
 
 - Allow Nextflow config tests triggered by the release GitHub App
@@ -96,4 +98,5 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 [1.3.1]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.3.0...v1.3.1
 [1.4.0]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.3.1...v1.4.0
 [1.5.0]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.4.0...v1.5.0
-[unreleased]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.5.0...HEAD
+[1.5.1]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.5.0...v1.5.1
+[unreleased]: https://github.com/TheBoutrosLab/tool-Nextflow-action/compare/v1.5.1...HEAD
